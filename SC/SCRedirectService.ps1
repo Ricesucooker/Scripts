@@ -1,12 +1,10 @@
-RedirectService.ps1 -ExpireHours 6
-
 param(
     [int]$ExpireHours = 24,
-    [string]$TargetUrl = "https://installer-url"
+    [string]$TargetUrl = "https://screenconnest download url"
 )
 
 $DataFile   = "C:\RedirectService\links.json"
-$PublicBase = "http://YOUR-SERVER-IP-OR-DOMAIN:8088" # Update to your public URL/port
+$PublicBase = "http://YOUR-SERVER-IP-OR-DOMAIN:8088" #domainandport
 
 # Generate a cryptographically random 12-character alphanumeric token
 $chars = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -26,7 +24,7 @@ if (Test-Path $DataFile) {
     }
 }
 
-# Purge already-expired entries while we're here
+# Purge already-expired entries
 $nowUtc = (Get-Date).ToUniversalTime()
 $activeLinks = @{}
 foreach ($key in $links.Keys) {
@@ -39,10 +37,13 @@ foreach ($key in $links.Keys) {
 $expiresAt = $nowUtc.AddHours($ExpireHours)
 $activeLinks[$token] = @{
     target    = $TargetUrl
-    expiresAt = $expiresAt.ToString("o") # ISO-8601 UTC format
+    expiresAt = $expiresAt.ToString("o")
 }
 
-$activeLinks | ConvertTo-Json -Depth 4 | Set-Content -Path $DataFile -Encoding UTF8
+# Save JSON without escaping '&' to '\u0026'
+$jsonOutput = $activeLinks | ConvertTo-Json -Depth 4
+$jsonOutput = [System.Text.RegularExpressions.Regex]::Unescape($jsonOutput)
+$jsonOutput | Set-Content -Path $DataFile -Encoding UTF8
 
 Write-Output "Expiring redirect created:"
 Write-Output "Link    : $PublicBase/$token"
